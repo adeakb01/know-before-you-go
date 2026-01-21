@@ -1,0 +1,841 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hospital Queue Predictor - Know Before You Go</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Main CSS -->
+    <link rel="stylesheet" href="style.css">
+    
+    <style>
+        /* Additional animations */
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+            100% { transform: scale(1); }
+        }
+        
+        .pulse-animation {
+            animation: pulse 2s infinite;
+        }
+        
+        /* Real-time indicator */
+        .realtime-indicator {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(72, 187, 120, 0.1);
+            color: #38a169;
+            padding: 6px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            margin-left: 15px;
+        }
+        
+        .realtime-indicator .dot {
+            width: 8px;
+            height: 8px;
+            background: #38a169;
+            border-radius: 50%;
+            animation: pulse 1.5s infinite;
+        }
+        
+        /* Auto-update notification */
+        .auto-update-notice {
+            background: rgba(102, 126, 234, 0.1);
+            border-left: 4px solid #667eea;
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 15px;
+            font-size: 0.9rem;
+            color: #4a5568;
+        }
+        
+        /* Loading animation for hospitals */
+        .hospital-card.loading {
+            background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+            background-size: 200% 100%;
+            animation: loading 1.5s infinite;
+        }
+        
+        @keyframes loading {
+            0% { background-position: 200% 0; }
+            100% { background-position: -200% 0; }
+        }
+        
+        /* Hospital card hover enhancements */
+        .hospital-card {
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .hospital-card::after {
+            content: 'Click to Predict →';
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            text-align: center;
+            padding: 10px;
+            transform: translateY(100%);
+            transition: transform 0.3s ease;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+        
+        .hospital-card:hover::after {
+            transform: translateY(0);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="logo">
+                <i class="fas fa-hospital-alt"></i>
+                <div>
+                    <h1>Hospital Queue Predictor</h1>
+                    <p class="tagline">Know Before You Go. Reduce Your Wait Time.</p>
+                </div>
+            </div>
+            <div class="current-time">
+                <i class="fas fa-clock"></i>
+                <span id="currentTime">Loading...</span>
+            </div>
+        </header>
+
+        <!-- City Selection -->
+        <section class="city-section">
+            <h2><i class="fas fa-map-marker-alt"></i> Select Your City</h2>
+            <div class="city-selector">
+                <select id="citySelect" class="city-dropdown">
+                    <option value="delhi">Delhi/NCR</option>
+                    <option value="mumbai">Mumbai</option>
+                    <option value="bangalore">Bangalore</option>
+                    <option value="chennai">Chennai</option>
+                </select>
+            </div>
+        </section>
+
+        <!-- Hospital Quick View - FIXED: Shows Top Hospitals -->
+        <section class="hospitals-section">
+            <h2><i class="fas fa-building"></i> Top Hospitals in <span id="currentCity">Delhi</span></h2>
+            <div class="hospitals-grid" id="hospitalsList">
+                <!-- Loading placeholders -->
+                <div class="hospital-card loading" style="height: 250px;"></div>
+                <div class="hospital-card loading" style="height: 250px;"></div>
+                <div class="hospital-card loading" style="height: 250px;"></div>
+            </div>
+            <p style="text-align: center; color: #718096; margin-top: 20px; font-size: 0.95rem;">
+                <i class="fas fa-mouse-pointer"></i> Click any hospital card to predict wait time
+            </p>
+            <div class="view-all">
+                <a href="hospital.html" class="view-all-btn" onclick="viewAllHospitals()">
+                    <i class="fas fa-list"></i> View All Hospitals & Departments
+                </a>
+            </div>
+        </section>
+
+        <!-- Prediction Tool - ENHANCED: Real-time prediction -->
+        <section class="prediction-section">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 25px;">
+                <h2 style="margin: 0;"><i class="fas fa-chart-line"></i> Real-time Wait Time Predictor</h2>
+                <span class="realtime-indicator">
+                    <span class="dot"></span>
+                    LIVE PREDICTION
+                </span>
+            </div>
+            
+            <div class="auto-update-notice">
+                <i class="fas fa-info-circle"></i> Predictions update automatically when you change hospital, department, or time
+            </div>
+            
+            <div class="prediction-tool">
+                <div class="prediction-controls">
+                    <div class="form-group">
+                        <label for="hospitalSelect"><i class="fas fa-hospital"></i> Select Hospital</label>
+                        <select id="hospitalSelect" class="form-control">
+                            <option value="">-- Select Hospital --</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="departmentSelect"><i class="fas fa-stethoscope"></i> Select Department</label>
+                        <select id="departmentSelect" class="form-control">
+                            <option value="">-- Select Department --</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label for="timeSelect"><i class="fas fa-clock"></i> Select Visit Time</label>
+                        <select id="timeSelect" class="form-control">
+                            <option value="now">Right Now (Real-time)</option>
+                            <option value="9">9:00 AM</option>
+                            <option value="10">10:00 AM</option>
+                            <option value="11">11:00 AM</option>
+                            <option value="12">12:00 PM</option>
+                            <option value="13">1:00 PM</option>
+                            <option value="14">2:00 PM</option>
+                            <option value="15">3:00 PM</option>
+                            <option value="16">4:00 PM</option>
+                            <option value="17">5:00 PM</option>
+                        </select>
+                    </div>
+                    
+                    <button id="predictBtn" class="predict-btn pulse-animation">
+                        <i class="fas fa-bolt"></i> Predict Wait Time
+                    </button>
+                    
+                    <div style="margin-top: 20px; padding: 15px; background: #f8fafc; border-radius: 10px;">
+                        <p style="margin: 0; font-size: 0.9rem; color: #718096;">
+                            <i class="fas fa-lightbulb"></i> <strong>Tip:</strong> Predictions consider time of day, day of week, and historical patterns
+                        </p>
+                    </div>
+                </div>
+                
+                <div class="prediction-result" id="predictionResult">
+                    <div class="prediction-placeholder">
+                        <i class="fas fa-search"></i>
+                        <p>Select hospital and department to see real-time prediction</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Today's Trends -->
+        <section class="trends-section">
+            <h2><i class="fas fa-chart-bar"></i> Today's Hospital Trends</h2>
+            <div class="trends-container">
+                <div class="trend-card">
+                    <h3><i class="fas fa-users"></i> Busiest Time</h3>
+                    <div class="trend-content">
+                        <p>10 AM - 12 PM</p>
+                        <div class="peak-indicator high">Avoid</div>
+                    </div>
+                </div>
+                
+                <div class="trend-card">
+                    <h3><i class="fas fa-thumbs-up"></i> Best Time</h3>
+                    <div class="trend-content">
+                        <p>2 PM - 4 PM</p>
+                        <div class="peak-indicator low">Recommended</div>
+                    </div>
+                </div>
+                
+                <div class="trend-card">
+                    <h3><i class="fas fa-ambulance"></i> Emergency</h3>
+                    <div class="trend-content">
+                        <p>15-30 minutes</p>
+                        <div class="peak-indicator medium">Moderate</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Quick Decision Helper -->
+        <section class="decision-section">
+            <h2><i class="fas fa-question-circle"></i> AI Decision Helper</h2>
+            <div class="decision-box">
+                <div class="decision-content">
+                    <h3 id="decisionQuestion">Should I go to the hospital now?</h3>
+                    <div class="decision-answer" id="decisionAnswer">
+                        <div class="verdict waiting">
+                            <i class="fas fa-hourglass-half"></i>
+                            <span>Use predictor above to get AI recommendation</span>
+                        </div>
+                    </div>
+                    <div class="decision-details" id="decisionDetails">
+                        <!-- Details will appear here -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Document Checklist -->
+        <section class="documents-section">
+            <h2><i class="fas fa-file-medical"></i> Required Documents Checklist</h2>
+            <div class="documents-checklist">
+                <div class="checklist-item">
+                    <input type="checkbox" id="doc1">
+                    <label for="doc1">Aadhaar Card (Original + Copy)</label>
+                </div>
+                <div class="checklist-item">
+                    <input type="checkbox" id="doc2">
+                    <label for="doc2">Previous Medical Reports</label>
+                </div>
+                <div class="checklist-item">
+                    <input type="checkbox" id="doc3">
+                    <label for="doc3">Doctor's Referral Letter</label>
+                </div>
+                <div class="checklist-item">
+                    <input type="checkbox" id="doc4">
+                    <label for="doc4">Health Insurance Card</label>
+                </div>
+                <div class="checklist-item">
+                    <input type="checkbox" id="doc5">
+                    <label for="doc5">Prescription from Previous Visit</label>
+                </div>
+            </div>
+            <button class="print-checklist" onclick="window.print()">
+                <i class="fas fa-print"></i> Print This Checklist
+            </button>
+        </section>
+
+        <!-- Footer -->
+        <footer>
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h3><i class="fas fa-info-circle"></i> Note</h3>
+                    <p>This is a prototype. Predictions are simulated for demonstration.</p>
+                    <p>Always contact hospitals directly for accurate information.</p>
+                </div>
+                <div class="footer-section">
+                    <h3><i class="fas fa-shield-alt"></i> Data Privacy</h3>
+                    <p>No personal data is collected or stored.</p>
+                    <p>All predictions are simulated using AI algorithms.</p>
+                </div>
+                <div class="footer-section">
+                    <h3><i class="fas fa-bullseye"></i> Project Vision</h3>
+                    <p>Making hospital visits predictable and stress-free through AI.</p>
+                    <p>"Know Before You Go" - Reduce uncertainty, save time.</p>
+                </div>
+            </div>
+            <div class="copyright">
+                <p>© 2024 Hospital Queue Predictor | Academic Project | "Know Before You Go"</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- JavaScript -->
+    <script>
+        // Define hospitalData first
+        const hospitalData = {
+            cities: {
+                delhi: {
+                    name: "Delhi",
+                    hospitals: [
+                        {
+                            id: "aiims",
+                            name: "AIIMS Delhi",
+                            address: "Ansari Nagar, New Delhi",
+                            rating: 4.8,
+                            departments: [
+                                { id: "opd", name: "General OPD", baseWait: 45 },
+                                { id: "cardio", name: "Cardiology", baseWait: 60 },
+                                { id: "neuro", name: "Neurology", baseWait: 55 },
+                                { id: "ortho", name: "Orthopedics", baseWait: 50 },
+                                { id: "pediatric", name: "Pediatrics", baseWait: 40 },
+                                { id: "derma", name: "Dermatology", baseWait: 35 }
+                            ]
+                        },
+                        {
+                            id: "max",
+                            name: "Max Hospital Saket",
+                            address: "Press Enclave Road, Saket",
+                            rating: 4.6,
+                            departments: [
+                                { id: "opd", name: "General OPD", baseWait: 35 },
+                                { id: "cardio", name: "Cardiology", baseWait: 45 },
+                                { id: "ent", name: "ENT", baseWait: 30 },
+                                { id: "eye", name: "Eye Care", baseWait: 25 },
+                                { id: "ortho", name: "Orthopedics", baseWait: 40 }
+                            ]
+                        },
+                        {
+                            id: "apollo",
+                            name: "Apollo Hospital",
+                            address: "Sarita Vihar, Delhi",
+                            rating: 4.7,
+                            departments: [
+                                { id: "opd", name: "General OPD", baseWait: 40 },
+                                { id: "derma", name: "Dermatology", baseWait: 35 },
+                                { id: "dental", name: "Dental", baseWait: 30 },
+                                { id: "physio", name: "Physiotherapy", baseWait: 25 },
+                                { id: "cardio", name: "Cardiology", baseWait: 50 }
+                            ]
+                        },
+                        {
+                            id: "safdarjung",
+                            name: "Safdarjung Hospital",
+                            address: "Sri Aurobindo Marg, Delhi",
+                            rating: 4.3,
+                            departments: [
+                                { id: "opd", name: "General OPD", baseWait: 60 },
+                                { id: "ortho", name: "Orthopedics", baseWait: 75 },
+                                { id: "pediatric", name: "Pediatrics", baseWait: 50 },
+                                { id: "ent", name: "ENT", baseWait: 40 }
+                            ]
+                        },
+                        {
+                            id: "fortis",
+                            name: "Fortis Escorts",
+                            address: "Okhla Road, Delhi",
+                            rating: 4.5,
+                            departments: [
+                                { id: "cardio", name: "Cardiology", baseWait: 55 },
+                                { id: "neuro", name: "Neurology", baseWait: 50 },
+                                { id: "ortho", name: "Orthopedics", baseWait: 45 },
+                                { id: "emergency", name: "Emergency", baseWait: 20 }
+                            ]
+                        }
+                    ]
+                },
+                mumbai: {
+                    name: "Mumbai",
+                    hospitals: [
+                        {
+                            id: "lilavati",
+                            name: "Lilavati Hospital",
+                            address: "Bandra West, Mumbai",
+                            rating: 4.7,
+                            departments: [
+                                { id: "opd", name: "General OPD", baseWait: 40 },
+                                { id: "cardio", name: "Cardiology", baseWait: 55 },
+                                { id: "neuro", name: "Neurology", baseWait: 50 },
+                                { id: "ortho", name: "Orthopedics", baseWait: 45 }
+                            ]
+                        },
+                        {
+                            id: "kokilaben",
+                            name: "Kokilaben Hospital",
+                            address: "Andheri West, Mumbai",
+                            rating: 4.8,
+                            departments: [
+                                { id: "opd", name: "General OPD", baseWait: 35 },
+                                { id: "ortho", name: "Orthopedics", baseWait: 45 },
+                                { id: "ent", name: "ENT", baseWait: 30 },
+                                { id: "eye", name: "Eye Care", baseWait: 25 }
+                            ]
+                        }
+                    ]
+                },
+                bangalore: {
+                    name: "Bangalore",
+                    hospitals: [
+                        {
+                            id: "narayana",
+                            name: "Narayana Health",
+                            address: "Hosur Road, Bangalore",
+                            rating: 4.6,
+                            departments: [
+                                { id: "opd", name: "General OPD", baseWait: 38 },
+                                { id: "cardio", name: "Cardiology", baseWait: 52 },
+                                { id: "neuro", name: "Neurology", baseWait: 48 },
+                                { id: "ortho", name: "Orthopedics", baseWait: 42 }
+                            ]
+                        },
+                        {
+                            id: "manipal",
+                            name: "Manipal Hospital",
+                            address: "Old Airport Road, Bangalore",
+                            rating: 4.7,
+                            departments: [
+                                { id: "opd", name: "General OPD", baseWait: 42 },
+                                { id: "derma", name: "Dermatology", baseWait: 35 },
+                                { id: "eye", name: "Eye Care", baseWait: 28 },
+                                { id: "dental", name: "Dental", baseWait: 30 }
+                            ]
+                        }
+                    ]
+                },
+                chennai: {
+                    name: "Chennai",
+                    hospitals: [
+                        {
+                            id: "apollo_chennai",
+                            name: "Apollo Hospitals Chennai",
+                            address: "Greams Road, Chennai",
+                            rating: 4.8,
+                            departments: [
+                                { id: "opd", name: "General OPD", baseWait: 45 },
+                                { id: "cardio", name: "Cardiology", baseWait: 60 },
+                                { id: "neuro", name: "Neurology", baseWait: 55 },
+                                { id: "ortho", name: "Orthopedics", baseWait: 50 }
+                            ]
+                        }
+                    ]
+                }
+            },
+
+            predictWaitTime: function(hospitalId, deptId, timeSlot, city = 'delhi') {
+                const cityData = this.cities[city];
+                if (!cityData) return 45;
+                
+                const hospital = cityData.hospitals.find(h => h.id === hospitalId);
+                const department = hospital ? hospital.departments.find(d => d.id === deptId) : null;
+                
+                if (!hospital || !department) return 45;
+                
+                let waitTime = department.baseWait;
+                const hour = timeSlot === 'now' ? new Date().getHours() : parseInt(timeSlot);
+                
+                if (hour >= 10 && hour <= 12) {
+                    waitTime *= 1.5;
+                } else if (hour >= 15 && hour <= 17) {
+                    waitTime *= 1.3;
+                } else if (hour >= 13 && hour <= 14) {
+                    waitTime *= 0.8;
+                }
+                
+                const deptAdjust = {
+                    'opd': 1.0, 'cardio': 1.4, 'neuro': 1.3, 'ortho': 1.2,
+                    'pediatric': 0.9, 'derma': 0.8, 'ent': 0.8,
+                    'eye': 0.7, 'dental': 0.8, 'physio': 0.7, 'emergency': 0.5
+                };
+                
+                waitTime *= (deptAdjust[deptId] || 1.0);
+                waitTime += (Math.random() * 20) - 10;
+                
+                return Math.max(10, Math.min(Math.round(waitTime), 120));
+            },
+
+            getRequiredDocs: function(deptId) {
+                const docs = {
+                    'opd': ['Aadhaar Card', 'Previous Medical Reports', 'Insurance Card'],
+                    'cardio': ['Aadhaar Card', 'ECG Reports', 'Doctor Referral', 'All Previous Test Reports'],
+                    'neuro': ['Aadhaar Card', 'MRI/CT Scan Reports', 'Doctor Referral', 'Medical History'],
+                    'ortho': ['Aadhaar Card', 'X-Ray/MRI Reports', 'Doctor Referral', 'Previous Prescriptions'],
+                    'pediatric': ['Aadhaar Card', 'Child\'s Birth Certificate', 'Vaccination Records', 'Growth Chart'],
+                    'derma': ['Aadhaar Card', 'Previous Treatment History', 'Current Medication List'],
+                    'ent': ['Aadhaar Card', 'Previous ENT Reports', 'Hearing Test Reports'],
+                    'eye': ['Aadhaar Card', 'Previous Eye Test Reports', 'Current Glasses Prescription'],
+                    'dental': ['Aadhaar Card', 'Previous Dental Records', 'X-Ray Reports'],
+                    'physio': ['Aadhaar Card', 'Doctor Referral', 'Previous Treatment Notes'],
+                    'emergency': ['Aadhaar Card', 'Emergency Contact Details', 'Current Medication List']
+                };
+                return docs[deptId] || ['Aadhaar Card', 'Previous Medical Reports'];
+            }
+        };
+
+        // Main Functions
+        function initApp() {
+            updateCurrentTime();
+            loadCity('delhi');
+            
+            document.getElementById('citySelect').addEventListener('change', function() {
+                const cityId = this.value;
+                const cityName = hospitalData.cities[cityId].name;
+                document.getElementById('currentCity').textContent = cityName;
+                loadCity(cityId);
+            });
+            
+            document.getElementById('hospitalSelect').addEventListener('change', function() {
+                const cityId = document.getElementById('citySelect').value;
+                const hospitalId = this.value;
+                populateDepartments(cityId, hospitalId);
+            });
+            
+            document.getElementById('departmentSelect').addEventListener('change', function() {
+                if (this.value) {
+                    makePrediction();
+                }
+            });
+            
+            document.getElementById('timeSelect').addEventListener('change', function() {
+                if (document.getElementById('departmentSelect').value) {
+                    makePrediction();
+                }
+            });
+            
+            document.getElementById('predictBtn').addEventListener('click', makePrediction);
+            
+            setTimeout(() => {
+                if (document.getElementById('hospitalSelect').value && document.getElementById('departmentSelect').value) {
+                    makePrediction();
+                }
+            }, 1000);
+        }
+
+        function updateCurrentTime() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-IN', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            document.getElementById('currentTime').textContent = timeStr;
+            setTimeout(updateCurrentTime, 1000);
+        }
+
+        function loadCity(cityId) {
+            const city = hospitalData.cities[cityId];
+            if (!city) return;
+            
+            document.getElementById('currentCity').textContent = city.name;
+            displayHospitals(city.hospitals, cityId);
+            populateHospitalDropdown(city.hospitals);
+            
+            const deptSelect = document.getElementById('departmentSelect');
+            deptSelect.innerHTML = '<option value="">-- Select Department --</option>';
+            
+            document.getElementById('predictionResult').innerHTML = `
+                <div class="prediction-placeholder">
+                    <i class="fas fa-search"></i>
+                    <p>Select hospital, department, and time to get prediction</p>
+                </div>
+            `;
+        }
+
+        function displayHospitals(hospitals, cityId) {
+            const container = document.getElementById('hospitalsList');
+            
+            document.querySelectorAll('.loading').forEach(el => {
+                el.style.display = 'none';
+            });
+            
+            let html = '';
+            const topHospitals = hospitals.slice(0, 3);
+            
+            topHospitals.forEach(hospital => {
+                const currentWait = hospitalData.predictWaitTime(
+                    hospital.id,
+                    hospital.departments[0].id,
+                    'now',
+                    cityId
+                );
+                
+                let status = 'good', statusText = 'Good';
+                if (currentWait > 60) { status = 'busy'; statusText = 'Busy'; }
+                else if (currentWait > 45) { status = 'moderate'; statusText = 'Moderate'; }
+                
+                html += `
+                    <div class="hospital-card" onclick="selectHospital('${hospital.id}', '${cityId}')">
+                        <div class="hospital-header">
+                            <div class="hospital-name">${hospital.name}</div>
+                            <div class="hospital-rating">
+                                <i class="fas fa-star"></i> ${hospital.rating}
+                            </div>
+                        </div>
+                        <div class="hospital-details">
+                            <p><i class="fas fa-map-marker-alt"></i> ${hospital.address}</p>
+                            <p><i class="fas fa-stethoscope"></i> ${hospital.departments.length} Departments</p>
+                        </div>
+                        <div class="wait-indicator">
+                            <div>
+                                <p style="font-size: 0.9rem; color: #666;">Current Wait</p>
+                                <div class="wait-time">${currentWait} min</div>
+                            </div>
+                            <div class="wait-status status-${status}">
+                                ${statusText}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            if (html === '') {
+                html = `
+                    <div class="no-hospitals" style="grid-column: 1/-1; text-align: center; padding: 40px;">
+                        <i class="fas fa-hospital" style="font-size: 3rem; color: #667eea; margin-bottom: 20px;"></i>
+                        <h3>No hospitals found in this city</h3>
+                        <p>Try selecting a different city</p>
+                    </div>
+                `;
+            }
+            
+            container.innerHTML = html;
+        }
+
+        function populateHospitalDropdown(hospitals) {
+            const select = document.getElementById('hospitalSelect');
+            select.innerHTML = '<option value="">-- Select Hospital --</option>';
+            
+            hospitals.forEach(hospital => {
+                const option = document.createElement('option');
+                option.value = hospital.id;
+                option.textContent = hospital.name;
+                select.appendChild(option);
+            });
+        }
+
+        function populateDepartments(cityId, hospitalId) {
+            const city = hospitalData.cities[cityId];
+            if (!city) return;
+            
+            const hospital = city.hospitals.find(h => h.id === hospitalId);
+            const select = document.getElementById('departmentSelect');
+            
+            select.innerHTML = '<option value="">-- Select Department --</option>';
+            
+            if (hospital) {
+                hospital.departments.forEach(dept => {
+                    const option = document.createElement('option');
+                    option.value = dept.id;
+                    option.textContent = dept.name;
+                    select.appendChild(option);
+                });
+                
+                if (hospital.departments.length > 0) {
+                    select.value = hospital.departments[0].id;
+                    makePrediction();
+                }
+            }
+        }
+
+        function makePrediction() {
+            const cityId = document.getElementById('citySelect').value;
+            const hospitalId = document.getElementById('hospitalSelect').value;
+            const deptId = document.getElementById('departmentSelect').value;
+            const timeSlot = document.getElementById('timeSelect').value;
+            
+            if (!hospitalId || !deptId) {
+                document.getElementById('predictionResult').innerHTML = `
+                    <div class="prediction-placeholder">
+                        <i class="fas fa-search"></i>
+                        <p>Select hospital and department to get prediction</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            document.getElementById('predictionResult').innerHTML = `
+                <div class="prediction-placeholder" style="color: #667eea;">
+                    <i class="fas fa-spinner fa-spin fa-3x"></i>
+                    <p style="margin-top: 20px;">Calculating wait time...</p>
+                </div>
+            `;
+            
+            setTimeout(() => {
+                const waitTime = hospitalData.predictWaitTime(hospitalId, deptId, timeSlot, cityId);
+                const requiredDocs = hospitalData.getRequiredDocs(deptId);
+                displayPredictionResult(waitTime, requiredDocs);
+                updateDecisionHelper(waitTime);
+            }, 800);
+        }
+
+        function displayPredictionResult(waitTime, requiredDocs) {
+            const container = document.getElementById('predictionResult');
+            
+            let status = '', statusText = '', icon = '', color = '';
+            if (waitTime < 30) {
+                status = 'excellent'; statusText = 'Excellent'; icon = 'fas fa-smile'; color = '#48bb78';
+            } else if (waitTime < 45) {
+                status = 'good'; statusText = 'Good'; icon = 'fas fa-thumbs-up'; color = '#38a169';
+            } else if (waitTime < 60) {
+                status = 'moderate'; statusText = 'Moderate'; icon = 'fas fa-meh'; color = '#ed8936';
+            } else if (waitTime < 80) {
+                status = 'busy'; statusText = 'Busy'; icon = 'fas fa-frown'; color = '#f56565';
+            } else {
+                status = 'very-busy'; statusText = 'Very Busy'; icon = 'fas fa-exclamation-triangle'; color = '#c53030';
+            }
+            
+            const cityId = document.getElementById('citySelect').value;
+            const hospitalId = document.getElementById('hospitalSelect').value;
+            const deptId = document.getElementById('departmentSelect').value;
+            const timeSlot = document.getElementById('timeSelect').value;
+            
+            const city = hospitalData.cities[cityId];
+            const hospital = city ? city.hospitals.find(h => h.id === hospitalId) : null;
+            const department = hospital ? hospital.departments.find(d => d.id === deptId) : null;
+            
+            const hospitalName = hospital ? hospital.name : 'Selected Hospital';
+            const deptName = department ? department.name : 'Selected Department';
+            const timeText = timeSlot === 'now' ? 'Right Now' : `${timeSlot}:00`;
+            
+            const docsHtml = requiredDocs.map(doc => `<li><i class="fas fa-check"></i> ${doc}</li>`).join('');
+            
+            container.innerHTML = `
+                <div class="prediction-content">
+                    <div class="prediction-main">
+                        <h3>Predicted Wait Time</h3>
+                        <div class="prediction-info" style="margin-bottom: 15px; color: #718096;">
+                            <p><i class="fas fa-hospital"></i> ${hospitalName}</p>
+                            <p><i class="fas fa-stethoscope"></i> ${deptName}</p>
+                            <p><i class="fas fa-clock"></i> ${timeText}</p>
+                        </div>
+                        <div class="predicted-time" style="color: ${color}">${waitTime} min</div>
+                        <div class="prediction-status status-${status}">
+                            <i class="${icon}"></i> ${statusText}
+                        </div>
+                        <p style="margin-top: 15px;"><i class="fas fa-chart-line"></i> Updated: ${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</p>
+                    </div>
+                    
+                    <div class="prediction-details">
+                        <h4><i class="fas fa-file-medical"></i> Required Documents</h4>
+                        <ul class="prediction-factors">
+                            ${docsHtml}
+                        </ul>
+                        
+                        <h4><i class="fas fa-lightbulb"></i> Smart Recommendation</h4>
+                        <p>${getRecommendation(waitTime)}</p>
+                    </div>
+                </div>
+            `;
+        }
+
+        function updateDecisionHelper(waitTime) {
+            const decision = getRecommendation(waitTime);
+            const verdict = waitTime < 35 ? "GO NOW" : waitTime < 55 ? "CONSIDER" : "WAIT LATER";
+            const color = waitTime < 35 ? "green" : waitTime < 55 ? "orange" : "red";
+            const icon = waitTime < 35 ? "fas fa-check-circle" : waitTime < 55 ? "fas fa-hourglass-half" : "fas fa-clock";
+            const bestTime = waitTime > 45 ? "2:00 PM - 4:00 PM" : "Current time is good";
+            
+            document.getElementById('decisionAnswer').innerHTML = `
+                <div class="verdict ${color}">
+                    <i class="${icon}"></i>
+                    <span>${verdict}</span>
+                </div>
+            `;
+            
+            document.getElementById('decisionDetails').innerHTML = `
+                <p><strong>Predicted wait:</strong> ${waitTime} minutes</p>
+                <p><strong>Best alternative:</strong> ${bestTime}</p>
+                <p><strong>Advice:</strong> ${decision}</p>
+            `;
+        }
+
+        function getRecommendation(waitTime) {
+            const currentHour = new Date().getHours();
+            let timeSuggestion = '';
+            
+            if (currentHour >= 10 && currentHour <= 12) {
+                timeSuggestion = ' (Morning peak hours)';
+            } else if (currentHour >= 15 && currentHour <= 17) {
+                timeSuggestion = ' (Evening rush hours)';
+            }
+            
+            if (waitTime < 30) return `Excellent time to visit${timeSuggestion}. Wait is minimal.`;
+            if (waitTime < 45) return `Good time to visit${timeSuggestion}. Wait is reasonable.`;
+            if (waitTime < 60) return `Moderate wait${timeSuggestion}. Consider if urgent.`;
+            if (waitTime < 80) return `High wait time${timeSuggestion}. Better to visit during 2-4 PM.`;
+            return `Very high wait${timeSuggestion}. Strongly recommend visiting tomorrow morning or during off-peak hours.`;
+        }
+
+        function selectHospital(hospitalId, cityId) {
+            document.getElementById('citySelect').value = cityId;
+            document.getElementById('hospitalSelect').value = hospitalId;
+            document.getElementById('citySelect').dispatchEvent(new Event('change'));
+            document.getElementById('hospitalSelect').dispatchEvent(new Event('change'));
+            document.querySelector('.prediction-section').scrollIntoView({ 
+                behavior: 'smooth',
+                block: 'start'
+            });
+        }
+
+        function viewAllHospitals() {
+            sessionStorage.setItem('viewAll', 'true');
+        }
+
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', initApp);
+
+        // Make functions globally available
+        window.selectHospital = selectHospital;
+        window.viewAllHospitals = viewAllHospitals;
+        window.makePrediction = makePrediction;
+    </script>
+</body>
+</html>
