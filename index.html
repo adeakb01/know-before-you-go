@@ -98,6 +98,18 @@
         .hospital-card:hover::after {
             transform: translateY(0);
         }
+
+        /* Style for mandatory field highlight */
+        .mandatory-highlight {
+            border-color: #f56565 !important;
+            animation: shake 0.5s ease;
+        }
+
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-5px); }
+            75% { transform: translateX(5px); }
+        }
     </style>
 </head>
 <body>
@@ -119,9 +131,10 @@
 
         <!-- City Selection -->
         <section class="city-section">
-            <h2><i class="fas fa-map-marker-alt"></i> Select Your City</h2>
+            <h2><i class="fas fa-map-marker-alt"></i> Select Your City <span style="color: #f56565; font-size: 0.9rem;">*Required</span></h2>
             <div class="city-selector">
                 <select id="citySelect" class="city-dropdown">
+                    <option value="">-- Select City --</option>
                     <option value="delhi">Delhi/NCR</option>
                     <option value="mumbai">Mumbai</option>
                     <option value="bangalore">Bangalore</option>
@@ -130,7 +143,7 @@
             </div>
         </section>
 
-        <!-- Hospital Quick View - FIXED: Shows Top Hospitals -->
+        <!-- Hospital Quick View -->
         <section class="hospitals-section">
             <h2><i class="fas fa-building"></i> Top Hospitals in <span id="currentCity">Delhi</span></h2>
             <div class="hospitals-grid" id="hospitalsList">
@@ -149,10 +162,10 @@
             </div>
         </section>
 
-        <!-- Prediction Tool - ENHANCED: Real-time prediction -->
+        <!-- Prediction Tool - ENHANCED: Mandatory fields with confirmation -->
         <section class="prediction-section">
             <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 25px;">
-                <h2 style="margin: 0;"><i class="fas fa-chart-line"></i> Real-time Wait Time Predictor</h2>
+                <h2 style="margin: 0;"><i class="fas fa-chart-line"></i> Real-time Wait Time Predictor <span style="color: #f56565; font-size: 0.9rem;">*All fields required</span></h2>
                 <span class="realtime-indicator">
                     <span class="dot"></span>
                     LIVE PREDICTION
@@ -160,28 +173,29 @@
             </div>
             
             <div class="auto-update-notice">
-                <i class="fas fa-info-circle"></i> Predictions update automatically when you change hospital, department, or time
+                <i class="fas fa-info-circle"></i> All fields are mandatory. Please complete all selections to get prediction.
             </div>
             
             <div class="prediction-tool">
                 <div class="prediction-controls">
                     <div class="form-group">
-                        <label for="hospitalSelect"><i class="fas fa-hospital"></i> Select Hospital</label>
+                        <label for="hospitalSelect"><i class="fas fa-hospital"></i> Select Hospital <span style="color: #f56565;">*</span></label>
                         <select id="hospitalSelect" class="form-control">
                             <option value="">-- Select Hospital --</option>
                         </select>
                     </div>
                     
                     <div class="form-group">
-                        <label for="departmentSelect"><i class="fas fa-stethoscope"></i> Select Department</label>
+                        <label for="departmentSelect"><i class="fas fa-stethoscope"></i> Select Department <span style="color: #f56565;">*</span></label>
                         <select id="departmentSelect" class="form-control">
                             <option value="">-- Select Department --</option>
                         </select>
                     </div>
                     
                     <div class="form-group">
-                        <label for="timeSelect"><i class="fas fa-clock"></i> Select Visit Time</label>
+                        <label for="timeSelect"><i class="fas fa-clock"></i> Select Visit Time <span style="color: #f56565;">*</span></label>
                         <select id="timeSelect" class="form-control">
+                            <option value="">-- Select Time --</option>
                             <option value="now">Right Now (Real-time)</option>
                             <option value="9">9:00 AM</option>
                             <option value="10">10:00 AM</option>
@@ -201,7 +215,7 @@
                     
                     <div style="margin-top: 20px; padding: 15px; background: #f8fafc; border-radius: 10px;">
                         <p style="margin: 0; font-size: 0.9rem; color: #718096;">
-                            <i class="fas fa-lightbulb"></i> <strong>Tip:</strong> Predictions consider time of day, day of week, and historical patterns
+                            <i class="fas fa-lightbulb"></i> <strong>Tip:</strong> You must select all fields (City, Hospital, Department, Time) to get prediction
                         </p>
                     </div>
                 </div>
@@ -209,7 +223,7 @@
                 <div class="prediction-result" id="predictionResult">
                     <div class="prediction-placeholder">
                         <i class="fas fa-search"></i>
-                        <p>Select hospital and department to see real-time prediction</p>
+                        <p>Select all required fields to see real-time prediction</p>
                     </div>
                 </div>
             </div>
@@ -254,7 +268,7 @@
                     <div class="decision-answer" id="decisionAnswer">
                         <div class="verdict waiting">
                             <i class="fas fa-hourglass-half"></i>
-                            <span>Use predictor above to get AI recommendation</span>
+                            <span>Complete prediction above to get AI recommendation</span>
                         </div>
                     </div>
                     <div class="decision-details" id="decisionDetails">
@@ -520,43 +534,78 @@
             }
         };
 
-        // Main Functions
+        // ========== NEW VALIDATION FUNCTION ==========
+        function validatePredictionInputs() {
+            const cityId = document.getElementById('citySelect').value;
+            const hospitalId = document.getElementById('hospitalSelect').value;
+            const deptId = document.getElementById('departmentSelect').value;
+            const timeSlot = document.getElementById('timeSelect').value;
+            
+            const city = hospitalData.cities[cityId];
+            const hospital = city ? city.hospitals.find(h => h.id === hospitalId) : null;
+            const department = hospital ? hospital.departments.find(d => d.id === deptId) : null;
+            
+            const cityName = city ? city.name : 'Not selected';
+            const hospitalName = hospital ? hospital.name : 'Not selected';
+            const deptName = department ? department.name : 'Not selected';
+            const timeText = timeSlot === 'now' ? 'Right Now' : 
+                            timeSlot ? `${timeSlot}:00` : 'Not selected';
+            
+            return {
+                isValid: cityId && hospitalId && deptId && timeSlot,
+                cityName,
+                hospitalName,
+                deptName,
+                timeText,
+                cityId,
+                hospitalId,
+                deptId,
+                timeSlot
+            };
+        }
+
+        // ========== MAIN FUNCTIONS ==========
         function initApp() {
             updateCurrentTime();
             loadCity('delhi');
             
+            // City change event
             document.getElementById('citySelect').addEventListener('change', function() {
                 const cityId = this.value;
-                const cityName = hospitalData.cities[cityId].name;
-                document.getElementById('currentCity').textContent = cityName;
-                loadCity(cityId);
+                if (cityId) {
+                    const cityName = hospitalData.cities[cityId].name;
+                    document.getElementById('currentCity').textContent = cityName;
+                    loadCity(cityId);
+                }
+                resetBorderColor(this);
             });
             
+            // Hospital change event
             document.getElementById('hospitalSelect').addEventListener('change', function() {
                 const cityId = document.getElementById('citySelect').value;
                 const hospitalId = this.value;
-                populateDepartments(cityId, hospitalId);
+                if (cityId && hospitalId) {
+                    populateDepartments(cityId, hospitalId);
+                }
+                resetBorderColor(this);
             });
             
+            // Department change event
             document.getElementById('departmentSelect').addEventListener('change', function() {
-                if (this.value) {
-                    makePrediction();
-                }
+                resetBorderColor(this);
             });
             
+            // Time change event
             document.getElementById('timeSelect').addEventListener('change', function() {
-                if (document.getElementById('departmentSelect').value) {
-                    makePrediction();
-                }
+                resetBorderColor(this);
             });
             
+            // Predict button event
             document.getElementById('predictBtn').addEventListener('click', makePrediction);
-            
-            setTimeout(() => {
-                if (document.getElementById('hospitalSelect').value && document.getElementById('departmentSelect').value) {
-                    makePrediction();
-                }
-            }, 1000);
+        }
+
+        function resetBorderColor(element) {
+            element.style.borderColor = '#e2e8f0';
         }
 
         function updateCurrentTime() {
@@ -571,6 +620,8 @@
         }
 
         function loadCity(cityId) {
+            if (!cityId) return;
+            
             const city = hospitalData.cities[cityId];
             if (!city) return;
             
@@ -584,7 +635,7 @@
             document.getElementById('predictionResult').innerHTML = `
                 <div class="prediction-placeholder">
                     <i class="fas fa-search"></i>
-                    <p>Select hospital, department, and time to get prediction</p>
+                    <p>Select all required fields to get prediction</p>
                 </div>
             `;
         }
@@ -677,30 +728,70 @@
                     option.textContent = dept.name;
                     select.appendChild(option);
                 });
-                
-                if (hospital.departments.length > 0) {
-                    select.value = hospital.departments[0].id;
-                    makePrediction();
-                }
             }
         }
 
+        // ========== MODIFIED PREDICTION FUNCTION WITH MANDATORY CHECK AND CONFIRMATION ==========
         function makePrediction() {
-            const cityId = document.getElementById('citySelect').value;
-            const hospitalId = document.getElementById('hospitalSelect').value;
-            const deptId = document.getElementById('departmentSelect').value;
-            const timeSlot = document.getElementById('timeSelect').value;
+            // Validate all inputs are selected
+            const validation = validatePredictionInputs();
             
-            if (!hospitalId || !deptId) {
-                document.getElementById('predictionResult').innerHTML = `
-                    <div class="prediction-placeholder">
-                        <i class="fas fa-search"></i>
-                        <p>Select hospital and department to get prediction</p>
-                    </div>
-                `;
+            if (!validation.isValid) {
+                // Show alert for mandatory fields
+                let missingFields = [];
+                if (!validation.cityName || validation.cityName === 'Not selected') missingFields.push('City');
+                if (!validation.hospitalName || validation.hospitalName === 'Not selected') missingFields.push('Hospital');
+                if (!validation.deptName || validation.deptName === 'Not selected') missingFields.push('Department');
+                if (!validation.timeText || validation.timeText === 'Not selected') missingFields.push('Time');
+                
+                alert(`⚠️ MANDATORY FIELDS MISSING\n\nPlease select the following:\n\n• ${missingFields.join('\n• ')}\n\nAll fields are required for prediction.`);
+                
+                // Highlight missing fields
+                if (missingFields.includes('City')) {
+                    document.getElementById('citySelect').style.borderColor = '#f56565';
+                    document.getElementById('citySelect').classList.add('mandatory-highlight');
+                }
+                if (missingFields.includes('Hospital')) {
+                    document.getElementById('hospitalSelect').style.borderColor = '#f56565';
+                    document.getElementById('hospitalSelect').classList.add('mandatory-highlight');
+                }
+                if (missingFields.includes('Department')) {
+                    document.getElementById('departmentSelect').style.borderColor = '#f56565';
+                    document.getElementById('departmentSelect').classList.add('mandatory-highlight');
+                }
+                if (missingFields.includes('Time')) {
+                    document.getElementById('timeSelect').style.borderColor = '#f56565';
+                    document.getElementById('timeSelect').classList.add('mandatory-highlight');
+                }
+                
                 return;
             }
             
+            // Reset border colors and remove highlight class
+            document.getElementById('citySelect').style.borderColor = '#e2e8f0';
+            document.getElementById('citySelect').classList.remove('mandatory-highlight');
+            document.getElementById('hospitalSelect').style.borderColor = '#e2e8f0';
+            document.getElementById('hospitalSelect').classList.remove('mandatory-highlight');
+            document.getElementById('departmentSelect').style.borderColor = '#e2e8f0';
+            document.getElementById('departmentSelect').classList.remove('mandatory-highlight');
+            document.getElementById('timeSelect').style.borderColor = '#e2e8f0';
+            document.getElementById('timeSelect').classList.remove('mandatory-highlight');
+            
+            // Show confirmation dialog with user's selections
+            const confirmMessage = `📋 PLEASE CONFIRM YOUR SELECTION\n\n` +
+                `🏙️ City: ${validation.cityName}\n` +
+                `🏥 Hospital: ${validation.hospitalName}\n` +
+                `👨‍⚕️ Department: ${validation.deptName}\n` +
+                `⏰ Time: ${validation.timeText}\n\n` +
+                `Do you want to proceed with the prediction?`;
+            
+            if (!confirm(confirmMessage)) {
+                // User cancelled
+                alert('❌ Prediction cancelled. Please make your selections and try again.');
+                return;
+            }
+            
+            // Show loading
             document.getElementById('predictionResult').innerHTML = `
                 <div class="prediction-placeholder" style="color: #667eea;">
                     <i class="fas fa-spinner fa-spin fa-3x"></i>
@@ -708,11 +799,26 @@
                 </div>
             `;
             
+            // Simulate API delay for realism
             setTimeout(() => {
-                const waitTime = hospitalData.predictWaitTime(hospitalId, deptId, timeSlot, cityId);
-                const requiredDocs = hospitalData.getRequiredDocs(deptId);
+                // Get prediction
+                const waitTime = hospitalData.predictWaitTime(validation.hospitalId, validation.deptId, validation.timeSlot, validation.cityId);
+                
+                // Get required documents
+                const requiredDocs = hospitalData.getRequiredDocs(validation.deptId);
+                
+                // Display result
                 displayPredictionResult(waitTime, requiredDocs);
+                
+                // Update decision helper
                 updateDecisionHelper(waitTime);
+                
+                // Show success alert
+                alert(`✅ PREDICTION COMPLETE!\n\n` +
+                    `📍 ${validation.hospitalName} - ${validation.deptName}\n` +
+                    `⏰ ${validation.timeText}\n` +
+                    `🕒 Predicted wait time: ${waitTime} minutes\n\n` +
+                    `Check the results below for more details and recommendations.`);
             }, 800);
         }
 
@@ -814,15 +920,33 @@
             return `Very high wait${timeSuggestion}. Strongly recommend visiting tomorrow morning or during off-peak hours.`;
         }
 
+        // ========== MODIFIED SELECT HOSPITAL FUNCTION ==========
         function selectHospital(hospitalId, cityId) {
+            // Set the dropdown values
             document.getElementById('citySelect').value = cityId;
             document.getElementById('hospitalSelect').value = hospitalId;
+            
+            // Trigger change events
             document.getElementById('citySelect').dispatchEvent(new Event('change'));
             document.getElementById('hospitalSelect').dispatchEvent(new Event('change'));
+            
+            // Reset any previous highlights
+            document.getElementById('citySelect').style.borderColor = '#e2e8f0';
+            document.getElementById('hospitalSelect').style.borderColor = '#e2e8f0';
+            
+            // Scroll to prediction section
             document.querySelector('.prediction-section').scrollIntoView({ 
                 behavior: 'smooth',
                 block: 'start'
             });
+            
+            // Show a small confirmation that hospital was selected
+            const city = hospitalData.cities[cityId];
+            const hospital = city ? city.hospitals.find(h => h.id === hospitalId) : null;
+            
+            if (hospital) {
+                alert(`🏥 Hospital Selected: ${hospital.name}\n\nPlease select Department and Time to complete the mandatory fields.`);
+            }
         }
 
         function viewAllHospitals() {
